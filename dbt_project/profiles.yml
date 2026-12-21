@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=none
+semantic_data_agent:
+  target: bigquery
+
+  outputs:
+    bigquery:
+      type: bigquery
+      method: oauth
+      project: "{{ env_var('BIGQUERY_PROJECT_ID') }}"
+      dataset: sda_analytics
+      location: EU
+      threads: 2

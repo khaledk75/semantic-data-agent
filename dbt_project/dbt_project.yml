@@ -1,0 +1,16 @@
+name: semantic_data_agent
+version: '1.0.0'
+config-version: 2
+
+profile: semantic_data_agent
+
+model-paths: ["models"]
+
+models:
+  semantic_data_agent:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table

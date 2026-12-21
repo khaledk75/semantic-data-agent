@@ -1,0 +1,54 @@
+version: 1
+
+name: sales
+
+description: Analyse des ventes de produits gaming.
+
+relation:
+  schema: sda_analytics
+  name: mart_sales_detail
+
+grain: Une ligne par ligne de commande.
+
+dimensions:
+  order_date:
+    column: order_date
+    type: date
+    description: Date de commande
+
+  order_month:
+    column: order_month
+    type: date
+    description: Mois de commande
+
+  city:
+    column: city
+    type: string
+    description: Ville du client
+
+  product_name:
+    column: product_name
+    type: string
+    description: Nom du produit
+
+  category:
+    column: category
+    type: string
+    description: Categorie du produit
+
+metrics:
+  total_revenue:
+    sql: SUM(revenue)
+    description: Chiffre d'affaires des commandes validees en euros
+
+  total_units_sold:
+    sql: SUM(units_sold)
+    description: Nombre d'articles vendus hors annulations
+
+  total_orders:
+    sql: COUNT(DISTINCT CASE WHEN status = 'COMPLETED' THEN order_id END)
+    description: Nombre distinct de commandes validees
+
+  average_order_value:
+    sql: SUM(revenue) / NULLIF(COUNT(DISTINCT CASE WHEN status = 'COMPLETED' THEN order_id END), 0)
+    description: Chiffre d'affaires divise par le nombre de commandes validees dans le perimetre selectionne
