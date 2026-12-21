@@ -1,8 +1,10 @@
 select
     f.order_line_id,
     f.order_id,
-    f.order_date,
-    {{ dbt.date_trunc('month', 'f.order_date') }} as order_month,
+    f.order_date,    
+    cast(
+    {{ dbt.date_trunc('month', 'f.order_date') }}    as date
+    ) as order_month,
 
     c.customer_id,
     c.customer_name,
