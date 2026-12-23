@@ -1,6 +1,6 @@
 from collections.abc import Callable
 
-from src.llm.base import LLM
+from src.llm.base import LLM, ToolCall
 from src.warehouse.base import Warehouse
 
 from src.agent.router import route_question
@@ -8,15 +8,14 @@ from src.agent.planner import create_plan
 from src.semantic.query_builder import build_query
 
 
-def run_agent(
+def execute_tool(
     question: str,
+    call: ToolCall | None,
     contract: dict,
     llm: LLM,
     warehouse: Warehouse,
     document_search: Callable[[str], dict] | None = None
 ) -> dict:
-
-    call = route_question(question, llm)
 
     result = {
         "question": question,
@@ -90,3 +89,22 @@ def run_agent(
         return document_search(question)
 
     raise ValueError(f"Outil non autorise : {call.name}")
+
+def run_agent(
+    question: str,
+    contract: dict,
+    llm: LLM,
+    warehouse: Warehouse,
+    document_search: Callable[[str], dict] | None = None
+) -> dict:
+
+    call = route_question(question, llm)
+
+    return execute_tool(
+        question,
+        call,
+        contract,
+        llm,
+        warehouse,
+        document_search
+    )

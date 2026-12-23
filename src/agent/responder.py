@@ -1,10 +1,10 @@
 import json
-
+from html import unescape
 from collections.abc import Callable
 
 from src.llm.base import LLM
 from src.warehouse.base import Warehouse
-from src.agent.orchestrator import run_agent
+from src.agent.graph import run_agent_graph as run_agent
 
 
 def generate_answer(result: dict, llm: LLM) -> str:
@@ -65,4 +65,6 @@ def answer_question(
     if "answer" not in result:
         result["answer"] = generate_answer(result, llm)
 
+    if isinstance(result.get("answer"), str):
+        result["answer"] = unescape(result["answer"])
     return result
