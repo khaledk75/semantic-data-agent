@@ -6,8 +6,11 @@ import streamlit as st
 
 from pathlib import Path
 from dotenv import load_dotenv
+
 from src.llm.gemini import GeminiLLM
 from src.warehouse.bigquery import BigQueryWarehouse
+from src.rag.embeddings import GeminiEmbedder
+from src.rag.service import DocumentSearch
 from src.agent.responder import answer_question
 
 
@@ -24,8 +27,10 @@ def ask_agent(question):
     with open(ROOT / "semantic/sales.yml") as file:
         contract = yaml.safe_load(file)
 
+    api_key = os.environ["GEMINI_API_KEY"]
+
     llm = GeminiLLM(
-        api_key=os.environ["GEMINI_API_KEY"],
+        api_key=api_key,
         model=settings["llm"]["model"]
     )
 
@@ -33,8 +38,24 @@ def ask_agent(question):
         os.environ["BIGQUERY_PROJECT_ID"]
     )
 
+    embedder = GeminiEmbedder(
+        api_key=api_key,
+        model=settings["embeddings"]["model"],
+        dimensions=settings["embeddings"]["dimensions"]
+    )
+
+    document_search = DocumentSearch(
+        embedder,
+        llm,
+        ROOT / "artifacts/rag/"
+    )
+
     return answer_question(
-        question, contract, llm, warehouse
+        question,
+        contract,
+        llm,
+        warehouse,
+        document_search
     )
 
 
@@ -51,6 +72,37 @@ def display_result(result):
             )
 
             st.dataframe(rows)
+
+        sources = result.get("sources", [])
+
+        if sources:
+
+            st.markdown("**Sources documentaires**")
+
+            for source in sources:
+
+                st.write(
+                    f"- {source['title']} "
+                    f"({source['chunk_id']})"
+                )
+
+            with st.expander("Consulter les passages sources"):
+
+                for source in sources:
+
+                    st.markdown(f"**{source['title']}**")
+
+                    st.caption(source["source"])
+
+                    st.write(source["text"])
+
+                    st.write(
+                        "Pertinence :",
+                        source["relevance"],
+                        "/ 3"
+                    )
+
+                    st.divider()
 
         with st.expander("Details techniques"):
 
@@ -76,13 +128,16 @@ def display_result(result):
 
 
 st.set_page_config(
-    page_title="Semantic Data Agent",
+    page_title="Semantic Data Agent V2",
     page_icon="📊",
     layout="wide"
 )
 
-st.title("📊 Semantic Data Agent")
-st.caption("BigQuery · dbt · Gemini")
+st.title("📊 Semantic Data Agent — V2")
+
+st.caption(
+    "BigQuery · dbt · Gemini · FAISS · BM25"
+)
 
 
 if "history" not in st.session_state:
@@ -98,13 +153,22 @@ with st.sidebar:
 
     st.divider()
 
-    st.subheader("Exemples")
+    st.subheader("Analyse des ventes")
 
     st.markdown("""
     - Quel est le chiffre d'affaires total ?
     - Combien de commandes ont ete validees ?
     - Quel est le chiffre d'affaires par categorie ?
-    - Quels indicateurs sont disponibles ?
+    """)
+
+    st.divider()
+
+    st.subheader("Recherche documentaire")
+
+    st.markdown("""
+    - Comment s'appelle l'IA dans Station 47 ?
+    - Quelle serie parle des souvenirs humains ?
+    - Quel film mentionne ORION-9 ?
     """)
 
 
@@ -117,7 +181,7 @@ for result in st.session_state.history:
 
 
 question = st.chat_input(
-    "Posez une question sur les ventes..."
+    "Interrogez les ventes ou le catalogue audiovisuel..."
 )
 
 if question and question.strip():

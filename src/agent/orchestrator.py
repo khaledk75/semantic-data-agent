@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 from src.llm.base import LLM
 from src.warehouse.base import Warehouse
 
@@ -10,7 +12,8 @@ def run_agent(
     question: str,
     contract: dict,
     llm: LLM,
-    warehouse: Warehouse
+    warehouse: Warehouse,
+    document_search: Callable[[str], dict] | None = None
 ) -> dict:
 
     call = route_question(question, llm)
@@ -49,7 +52,7 @@ def run_agent(
         result["status"] = "ok"
         return result
 
-    if call.name == "query_data":
+    if call.name in ["query_data", "search_documents"]:
 
         if (
             set(call.arguments) != {"question"}
@@ -57,6 +60,8 @@ def run_agent(
             or not call.arguments["question"].strip()
         ):
             raise ValueError("Arguments invalides")
+
+    if call.name == "query_data":
 
         plan = create_plan(question, contract, llm)
 
@@ -75,5 +80,13 @@ def run_agent(
         result["status"] = "ok"
 
         return result
+
+    if call.name == "search_documents":
+
+        if document_search is None:
+            result["reason"] = "Moteur RAG non configure"
+            return result
+
+        return document_search(question)
 
     raise ValueError(f"Outil non autorise : {call.name}")

@@ -1,5 +1,7 @@
 import json
 
+from collections.abc import Callable
+
 from src.llm.base import LLM
 from src.warehouse.base import Warehouse
 from src.agent.orchestrator import run_agent
@@ -25,7 +27,7 @@ def generate_answer(result: dict, llm: LLM) -> str:
     prompt = f"""
     Tu es un assistant analytique specialise dans les ventes.
 
-    Question de l'utilisateur :
+    Question :
     {result["question"]}
 
     Donnees disponibles :
@@ -48,13 +50,19 @@ def answer_question(
     question: str,
     contract: dict,
     llm: LLM,
-    warehouse: Warehouse
+    warehouse: Warehouse,
+    document_search: Callable[[str], dict] | None = None
 ) -> dict:
 
     result = run_agent(
-        question, contract, llm, warehouse
+        question,
+        contract,
+        llm,
+        warehouse,
+        document_search
     )
 
-    result["answer"] = generate_answer(result, llm)
+    if "answer" not in result:
+        result["answer"] = generate_answer(result, llm)
 
     return result

@@ -1,30 +1,41 @@
 from src.llm.base import LLM, ToolDefinition, ToolCall
 
 
+QUESTION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "question": {
+            "type": "string",
+            "description": "Question originale de l'utilisateur"
+        }
+    },
+    "required": ["question"]
+}
+
+
 TOOLS = [
     ToolDefinition(
         name="query_data",
         description=(
             "Interroge les donnees de ventes "
-            "pour calculer des indicateurs metier."
+            "et calcule les indicateurs metier."
         ),
-        parameters={
-            "type": "object",
-            "properties": {
-                "question": {
-                    "type": "string",
-                    "description": "Question originale de l'utilisateur"
-                }
-            },
-            "required": ["question"]
-        }
+        parameters=QUESTION_SCHEMA
     ),
     ToolDefinition(
         name="get_catalog",
         description=(
             "Liste les metriques et dimensions "
-            "disponibles dans la couche semantique."
+            "du catalogue semantique des ventes."
         )
+    ),
+    ToolDefinition(
+        name="search_documents",
+        description=(
+            "Recherche des informations dans le catalogue "
+            "documentaire de films, series et documentaires."
+        ),
+        parameters=QUESTION_SCHEMA
     )
 ]
 
@@ -34,13 +45,16 @@ def route_question(
 ) -> ToolCall | None:
 
     prompt = f"""
-    Tu es un agent analytique specialise dans les ventes.
+    Tu es un agent specialise dans deux domaines :
+    - Analyse des ventes.
+    - Recherche documentaire audiovisuelle.
 
-    Utilise query_data pour les demandes d'analyse des ventes.
-    Utilise get_catalog pour les demandes sur les indicateurs
-    et dimensions disponibles.
+    Utilise query_data pour les analyses quantitatives des ventes.
+    Utilise get_catalog pour les metriques et dimensions des ventes.
+    Utilise search_documents pour les questions sur les films,
+    series, documentaires, synopsis et personnages.
 
-    Si la question est hors de ce domaine,
+    Si la question est hors de ces domaines,
     n'appelle aucun outil.
 
     Ne calcule aucun chiffre toi-meme.

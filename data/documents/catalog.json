@@ -1,0 +1,44 @@
+[
+  {
+    "id": "FILM-001",
+    "title": "Station 47",
+    "type": "film",
+    "year": 2024,
+    "text": "Station 47 est un film de science-fiction de 112 minutes. En 2184, une ingénieure nommée Naya rejoint une station spatiale isolée autour de Jupiter. Elle découvre une intelligence artificielle appelée Hélios, chargée de maintenir les systèmes de survie. Lorsque les communications avec la Terre sont interrompues, Naya doit déterminer si Hélios protège réellement l'équipage. Le film explore les thèmes de l'autonomie des machines, de la confiance et de la responsabilité humaine."
+  },
+  {
+    "id": "SERIE-001",
+    "title": "Mémoire des abysses",
+    "type": "serie",
+    "year": 2025,
+    "text": "Mémoire des abysses est une série de science-fiction composée de six épisodes de 48 minutes. L'histoire suit Liora, une chercheuse travaillant dans un laboratoire sous-marin. Elle découvre un dispositif capable de conserver les souvenirs humains sous forme de signaux acoustiques. Chaque épisode explore les conséquences de cette technologie sur l'identité et la mémoire. L'action se déroule principalement dans une base scientifique située dans l'océan Atlantique."
+  },
+  {
+    "id": "FILM-002",
+    "title": "Le Dernier Signal",
+    "type": "film",
+    "year": 2023,
+    "text": "Le Dernier Signal est un thriller de 105 minutes. Un journaliste indépendant enquête sur la disparition mystérieuse d'une scientifique. Il découvre un programme expérimental portant le nom de code ORION-9. Ce programme concerne l'interception de communications radio inconnues. L'enquête entraîne le journaliste dans un conflit entre plusieurs institutions. Le récit aborde la désinformation, la surveillance et la recherche de la vérité."
+  },
+  {
+    "id": "FILM-003",
+    "title": "Rivages de verre",
+    "type": "film",
+    "year": 2022,
+    "text": "Rivages de verre est un film d'animation de 89 minutes. Dans un monde où les océans se transforment progressivement en cristal, une jeune exploratrice tente de rejoindre une île légendaire. Elle voyage avec un cartographe qui étudie les transformations de la planète. Le film traite de l'environnement, de la transmission des connaissances et de la solidarité. Son univers visuel repose sur des paysages marins imaginaires."
+  },
+  {
+    "id": "SERIE-002",
+    "title": "Les Archives de minuit",
+    "type": "serie",
+    "year": 2024,
+    "text": "Les Archives de minuit est une série policière comportant huit épisodes de 44 minutes. Une archiviste découvre des enregistrements liés à des affaires criminelles non résolues. Une bobine référencée M-17 constitue le point de départ de son enquête. Chaque épisode présente une nouvelle affaire tout en développant une intrigue principale. La série mélange investigation, mystère et secrets institutionnels."
+  },
+  {
+    "id": "DOC-001",
+    "title": "Derrière l'écran",
+    "type": "documentaire",
+    "year": 2025,
+    "text": "Derrière l'écran est un documentaire de 72 minutes consacré à la production audiovisuelle. Il présente les différentes étapes de fabrication d'un film, de l'écriture du scénario à la postproduction. Il aborde également les effets visuels numériques, le montage et la distribution sur les plateformes de streaming. Le documentaire donne une place importante aux métiers techniques du cinéma."
+  }
+]

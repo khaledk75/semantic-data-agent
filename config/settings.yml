@@ -1,3 +1,8 @@
 llm:
   provider: gemini
   model: gemini-3.5-flash-lite
+
+embeddings:
+  provider: gemini
+  model: gemini-embedding-001
+  dimensions: 768
