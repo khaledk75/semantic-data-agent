@@ -1,0 +1,79 @@
+from src.llm.base import LLM
+from src.warehouse.base import Warehouse
+
+from src.agent.router import route_question
+from src.agent.planner import create_plan
+from src.semantic.query_builder import build_query
+
+
+def run_agent(
+    question: str,
+    contract: dict,
+    llm: LLM,
+    warehouse: Warehouse
+) -> dict:
+
+    call = route_question(question, llm)
+
+    result = {
+        "question": question,
+        "tool": None,
+        "status": "unsupported",
+        "reason": None,
+        "sql": None,
+        "data": None
+    }
+
+    if call is None:
+        result["reason"] = "Question hors perimetre"
+        return result
+
+    result["tool"] = call.name
+
+    if call.name == "get_catalog":
+
+        if call.arguments:
+            raise ValueError("Arguments non autorises")
+
+        result["data"] = {
+            "metrics": {
+                name: info["description"]
+                for name, info in contract["metrics"].items()
+            },
+            "dimensions": {
+                name: info["description"]
+                for name, info in contract["dimensions"].items()
+            }
+        }
+
+        result["status"] = "ok"
+        return result
+
+    if call.name == "query_data":
+
+        if (
+            set(call.arguments) != {"question"}
+            or not isinstance(call.arguments["question"], str)
+            or not call.arguments["question"].strip()
+        ):
+            raise ValueError("Arguments invalides")
+
+        plan = create_plan(question, contract, llm)
+
+        if plan["supported"] is not True:
+            result["reason"] = plan["reason"]
+            return result
+
+        sql, parameters = build_query(
+            contract, plan, warehouse
+        )
+
+        rows = warehouse.execute(sql, parameters)
+
+        result["sql"] = sql
+        result["data"] = rows
+        result["status"] = "ok"
+
+        return result
+
+    raise ValueError(f"Outil non autorise : {call.name}")

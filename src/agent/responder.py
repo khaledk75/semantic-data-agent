@@ -1,0 +1,60 @@
+import json
+
+from src.llm.base import LLM
+from src.warehouse.base import Warehouse
+from src.agent.orchestrator import run_agent
+
+
+def generate_answer(result: dict, llm: LLM) -> str:
+
+    if result["status"] != "ok":
+        return (
+            "Je ne peux pas repondre a cette question "
+            "avec les donnees et indicateurs disponibles."
+        )
+
+    if not result["data"]:
+        return "Aucun resultat trouve."
+
+    data = json.dumps(
+        result["data"],
+        ensure_ascii=False,
+        default=str
+    )
+
+    prompt = f"""
+    Tu es un assistant analytique specialise dans les ventes.
+
+    Question de l'utilisateur :
+    {result["question"]}
+
+    Donnees disponibles :
+    {data}
+
+    Consignes :
+    - Reponds en francais, clairement et simplement.
+    - Utilise uniquement les donnees fournies.
+    - N'invente aucun chiffre.
+    - N'effectue aucun calcul supplementaire.
+    - Ne transforme jamais une valeur null en zero.
+    - Indique si une valeur est indisponible.
+    - Ne montre pas le JSON ni le SQL.
+    """
+
+    return llm.generate_text(prompt)
+
+
+def answer_question(
+    question: str,
+    contract: dict,
+    llm: LLM,
+    warehouse: Warehouse
+) -> dict:
+
+    result = run_agent(
+        question, contract, llm, warehouse
+    )
+
+    result["answer"] = generate_answer(result, llm)
+
+    return result
