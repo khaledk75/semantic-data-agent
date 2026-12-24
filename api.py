@@ -10,7 +10,7 @@ from src.agent.service import ask_agent
 
 app = FastAPI(
     title="Semantic Data Agent",
-    version="3.0.0"
+    version="4.0.0"
 )
 
 
@@ -27,7 +27,7 @@ def health() -> dict:
 
     return {
         "status": "ok",
-        "version": "3.0.0"
+        "version": "4.0.0"
     }
 
 

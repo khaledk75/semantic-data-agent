@@ -1,0 +1,37 @@
+{
+    "version": "2.0.0",
+    "presentation": {
+        "panel": "dedicated",
+        "reveal": "always",
+        "focus": false
+    },
+    "tasks": [
+        {
+            "label": "FastAPI",
+            "type": "shell",
+            "command": "./.venv/bin/python -m uvicorn api:app --host 127.0.0.1 --port 8000",
+            "problemMatcher": [],
+            "runOptions": {
+                "runOn": "folderOpen"
+            }
+        },
+        {
+            "label": "Streamlit",
+            "type": "shell",
+            "command": "./.venv/bin/python -m streamlit run app.py --server.address 127.0.0.1",
+            "problemMatcher": [],
+            "runOptions": {
+                "runOn": "folderOpen"
+            }
+        },
+        {
+            "label": "Airflow_venvs_semantic",
+            "type": "shell",
+            "command": "bash scripts/start_airflow.sh",
+            "problemMatcher": [],
+            "runOptions": {
+                "runOn": "default"
+            }
+        }
+    ]
+}

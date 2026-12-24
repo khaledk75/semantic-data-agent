@@ -1,4 +1,4 @@
-# Semantic Data Agent — V3
+# Semantic Data Agent — V4
 
 A personal Data Engineering and Generative AI project combining structured sales analytics with Retrieval-Augmented Generation (RAG) in a single agent.
 
@@ -28,6 +28,14 @@ A personal Data Engineering and Generative AI project combining structured sales
 - LangGraph implements conditional routing to the selected tool or the unsupported-question path. Gemini still selects the tool.
 - FastAPI exposes the agent as a local HTTP service with validated request bodies and structured JSON responses.
 - Streamlit is now an HTTP client, independent of the agent's implementation and credentials.
+
+### V4 — Data orchestration and LLMOps
+
+- Apache Airflow 3 in a separate Python environment orchestrates warehouse ingestion, dbt transformations and tests, RAG index rebuilding, and agent evaluation.
+- A five-question golden dataset checks actual model routing, a reference sales metric, expected documentary answers and sources, and unsupported-question behavior.
+- Structured local JSONL telemetry records tool selection, status, latency, errors, SDK call counts, reported token usage and retries.
+- Bounded Gemini retry logic handles selected temporary HTTP failures with exponential backoff; invalid requests are not retried.
+- 27 automated tests validated, plus live smoke tests and manually triggered DAG runs.
 
 ## Architecture
 
@@ -60,7 +68,7 @@ flowchart TD
 
 The LangChain wrappers delegate execution to the existing Python tool executor. LangGraph routes a single tool call; the responder formats the result after the graph finishes. For RAG, the generated answer and validated sources are preserved rather than generated a second time.
 
-See [V3 architecture](docs/Semantic_Data_Agent_V3_Architecture.pdf) and [V2 architecture](docs/Semantic_Data_Agent_V2_Architecture.pdf) for additional diagrams.
+See [V4 orchestration and LLMOps](docs/Semantic_Data_Agent_V4_Architecture.pdf), [V3 architecture](docs/Semantic_Data_Agent_V3_Architecture.pdf) and [V2 architecture](docs/Semantic_Data_Agent_V2_Architecture.pdf) for additional diagrams.
 
 ### Offline data preparation
 
@@ -77,7 +85,7 @@ flowchart LR
 
 ## Technology stack
 
-Python 3.12, BigQuery, dbt Core, Google Gemini API, FAISS, NumPy, BM25, LangChain, LangGraph, FastAPI, Uvicorn, Streamlit, Pydantic, Requests, HTTPX, YAML, Git, GitHub and unittest.
+Python 3.12, BigQuery, dbt Core, Google Gemini API, FAISS, NumPy, BM25, LangChain, LangGraph, FastAPI, Uvicorn, Streamlit, Pydantic, Requests, HTTPX, Apache Airflow, YAML, Git, GitHub and unittest.
 
 ## Project structure
 
@@ -88,9 +96,17 @@ semantic-data-agent/
 ├── docs/
 ├── config/
 ├── data/
-│   └── documents/catalog.json
+│   ├── documents/catalog.json
+│   └── evaluation/questions.json
 ├── dbt_project/
+├── orchestration/dags/
+│   ├── warehouse_pipeline.py
+│   ├── rag_pipeline.py
+│   └── evaluation_pipeline.py
 ├── scripts/
+│   ├── start_airflow.sh
+│   ├── evaluate_agent.py
+│   └── monitor_agent.py
 ├── semantic/sales.yml
 ├── src/
 │   ├── ingestion/
@@ -103,12 +119,15 @@ semantic-data-agent/
 │   │   ├── langchain_tools.py
 │   │   ├── graph.py
 │   │   ├── responder.py
-│   │   └── service.py
+│   │   ├── service.py
+│   │   ├── telemetry.py
+│   │   └── usage.py
 │   └── rag/
 ├── tests/
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
+├── requirements-airflow.txt
 └── README.md
 ```
 
@@ -187,7 +206,81 @@ curl -sS -X POST http://127.0.0.1:8000/ask \
 
 The response contains the original question, selected tool, status, answer, and applicable SQL, results or sources. Decimal values are serialized as strings to preserve precision. Empty or whitespace-only questions return HTTP 422; unhandled execution errors return HTTP 500 with a generic client-facing message. A well-formed question outside the supported domains returns HTTP 200 with an unsupported agent result.
 
-Both servers are intended to run locally. Keep the backend bound to loopback; authentication and remote deployment are outside V3.
+Both servers are intended to run locally. Keep the backend bound to loopback; authentication and remote deployment are outside the scope of this local prototype.
+
+## Airflow orchestration
+
+Airflow runs in a dedicated virtual environment so that its dependency constraints do not conflict with the agent, dbt or the LLM SDK.
+
+Install the pinned Airflow environment separately from the agent:
+
+```bash
+python3 -m venv ~/.venvs/semantic-data-agent-airflow
+~/.venvs/semantic-data-agent-airflow/bin/python -m pip install "apache-airflow==3.4.1" \
+  --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt"
+```
+
+The versioned `requirements-airflow.txt` records the installed Airflow environment. Do not install it in the agent environment.
+
+From the project root:
+
+```bash
+mkdir -p orchestration/dags artifacts/airflow
+bash scripts/start_airflow.sh
+```
+
+Open <http://127.0.0.1:8080>. Use the local administrator credentials generated by Airflow. The startup script activates the Airflow environment, configures the DAG directory and local runtime directory, disables bundled examples, and binds the API server to loopback. Keep the local credentials, database and logs outside Git.
+
+| DAG ID | Tasks | Purpose |
+|---|---|---|
+| `sda_warehouse_pipeline` | `load_bigquery` → `dbt_build` | Reload fictional CSV data and build/test the analytical models |
+| `sda_rag_pipeline` | `generate_embeddings` → `build_vector_index` | Re-embed the catalog and rebuild the FAISS index |
+| `sda_evaluation_pipeline` | `evaluate_agent` | Run five live quality reference cases; fail if a case fails |
+
+```mermaid
+flowchart TD
+    Airflow[Airflow standalone] --> Warehouse[Warehouse DAG]
+    Airflow --> RAG[RAG DAG]
+    Airflow --> Eval[Evaluation DAG]
+    Warehouse --> Load[Load CSV into BigQuery]
+    Load --> DBT[dbt build and data tests]
+    RAG --> Embeddings[Generate document embeddings]
+    Embeddings --> FAISS[Build FAISS index and metadata]
+    Eval --> Checks[Run five live reference questions]
+    Checks --> Report[Evaluation report and exit code]
+```
+
+All three DAGs use `schedule=None`, `catchup=False` and one active run per DAG. Enable and trigger them manually; no recurring cloud workload is scheduled. Run the warehouse and RAG pipelines before evaluation if data or the index needs refreshing. The tasks invoke the project interpreter under `.venv`, not the Airflow interpreter. Do not query the agent while its index is being rebuilt; index replacement is not atomic. The ingestion task replaces the fictional raw tables.
+
+The same three services can be started from separate VS Code tasks if desired. Only one Airflow instance is necessary.
+
+## LLMOps
+
+### Evaluation
+
+The golden dataset lives at `data/evaluation/questions.json`. To run it without Airflow or an HTTP server, activate the agent environment and execute:
+
+```bash
+python -m scripts.evaluate_agent
+```
+
+The evaluator calls the real agent and compares the returned tool, status, reference metric and documentary answer/source checks. It writes the most recent report to `artifacts/evaluation/latest.json` and returns a non-zero process exit code if any case fails. All five cases passed in a validated run, both directly and via Airflow. A transient 503 also caused an earlier evaluation run to fail as expected. Five cases are a small regression suite, not a statistically reliable estimate of accuracy.
+
+### Monitoring and usage
+
+Each request handled by the agent service appends a local event to `artifacts/monitoring/requests.jsonl`. The events contain timestamps, selected tool, result status, latency, error type and code, and usage counters. They do not contain the question, answer or API key. To aggregate the log:
+
+```bash
+python -m scripts.monitor_agent
+```
+
+The report includes the number of requests, tool distribution, success/error/unsupported counts, mean and maximum latency, error rate, SDK invocation counts, reported generation tokens, reported embedding tokens when available, and retry counts.
+
+Generation usage can include input, output and thinking tokens. Missing usage metadata is distinguished by coverage counters; zero reported embedding tokens does not imply free or zero-token embedding calls. The report is cumulative, including older events without usage counters. It is not a billing report, and background index-build usage is not captured in per-request telemetry.
+
+### Retry
+
+`src/llm/retry.py` performs up to three SDK calls for an individual generation or embedding operation when an eligible temporary HTTP error occurs (including HTTP 503). It waits two and four seconds before successive retries, logs the retry, and propagates the final error if attempts are exhausted. The SDK's internal retries are disabled for these clients to avoid multiplying attempts. Invalid requests are not retried. The retry behavior is validated offline with simulated errors; live retries occur only if an actual eligible error occurs.
 
 ## Example questions
 
@@ -208,7 +301,7 @@ All sales records and audiovisual titles are fictional training data.
 python -m unittest discover -s tests -v
 ```
 
-24 automated tests (8 analytics, 11 RAG and 5 HTTP API) were validated. They cover semantic query controls, tool dispatch, ingestion and chunking, retrieval, citation validation, API liveness, decimal serialization, input validation and error handling. The automated tests do not require live cloud calls. Separate smoke and integration scripts validate LangChain, LangGraph and the actual cloud-backed agent.
+27 automated tests (8 analytics, 11 RAG, 5 HTTP API and 3 retry behavior tests) were validated. They cover semantic query controls, tool dispatch, ingestion and chunking, retrieval, citation validation, API liveness, decimal serialization, input validation, error handling, successful retry after temporary failure, retry exhaustion and rejection of non-retryable errors. The automated tests do not require live cloud calls. Separate smoke and integration scripts validate LangChain, LangGraph and the actual cloud-backed agent.
 
 ```bash
 python -m scripts.test_langchain
@@ -224,7 +317,8 @@ python -m scripts.test_unified_agent "Quel film mentionne ORION-9 ?"
 - RAG source identifiers are checked against retrieved chunks, but factual correctness and citation relevance are not guaranteed.
 - Local, small fictional catalog; JSON ingestion only, with full index rebuilding.
 - One selected tool per question; no persistent conversational memory.
-- The agent initializes clients for each request and uses a small local index. No production-grade retry, monitoring or evaluation pipeline yet.
+- The agent initializes clients for each request and uses a small local index. The local monitoring, rule-based evaluation and bounded retry mechanisms are proof-of-concept features, not production-grade observability or availability guarantees.
+- Airflow standalone uses a local metadata database. DAGs are manually triggered and do not implement production-grade scheduling, atomic index publishing, alerting or distributed execution.
 - Local API without authentication, rate limiting or deployment hardening.
 - API availability and free-tier quotas can affect execution.
 - Secrets and generated artifacts are excluded from version control.
@@ -234,7 +328,7 @@ python -m scripts.test_unified_agent "Quel film mentionne ORION-9 ?"
 - [x] V1 — Semantic analytics agent
 - [x] V2 — RAG and hybrid search
 - [x] V3 — LangChain, LangGraph and FastAPI
-- [ ] V4 — Airflow and LLMOps
+- [x] V4 — Airflow and LLMOps
 
 ## Author
 

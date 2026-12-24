@@ -1,0 +1,38 @@
+[
+    {
+        "id": "SQL-001",
+        "question": "Quel est le chiffre d'affaires total ?",
+        "tool": "query_data",
+        "status": "ok",
+        "metric": "total_revenue",
+        "value": "1168.60"
+    },
+    {
+        "id": "CAT-001",
+        "question": "Quels indicateurs de ventes sont disponibles ?",
+        "tool": "get_catalog",
+        "status": "ok"
+    },
+    {
+        "id": "RAG-001",
+        "question": "Comment s'appelle l'intelligence artificielle dans Station 47 ?",
+        "tool": "search_documents",
+        "status": "ok",
+        "answer_contains": "Hélios",
+        "source": "catalog.json#FILM-001"
+    },
+    {
+        "id": "RAG-002",
+        "question": "Quel film mentionne ORION-9 ?",
+        "tool": "search_documents",
+        "status": "ok",
+        "answer_contains": "Le Dernier Signal",
+        "source": "catalog.json#FILM-002"
+    },
+    {
+        "id": "REF-001",
+        "question": "Quelle est la capitale du Japon ?",
+        "tool": null,
+        "status": "unsupported"
+    }
+]

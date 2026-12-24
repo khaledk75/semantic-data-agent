@@ -90,12 +90,12 @@ def display_result(result):
 
 
 st.set_page_config(
-    page_title="Semantic Data Agent V3",
+    page_title="Semantic Data Agent V4",
     page_icon="📊",
     layout="wide"
 )
 
-st.title("📊 Semantic Data Agent — V3")
+st.title("📊 Semantic Data Agent — V4")
 
 st.caption(
     "BigQuery · dbt · Gemini · FAISS · BM25"

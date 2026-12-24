@@ -2,21 +2,36 @@ import json
 
 from google import genai
 from google.genai import types
-
 from src.llm.base import ToolDefinition, ToolCall
+from src.agent.usage import UsageTracker
+from src.llm.retry import call_with_retry
 
 
-class GeminiLLM:
+class GeminiLLM:    
 
-    def __init__(self, api_key: str, model: str):
-        self.client = genai.Client(api_key=api_key)
+    def __init__(
+        self,
+        api_key: str,
+        model: str,
+        usage: UsageTracker | None = None
+    ):
+        
+        self.client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(
+                    attempts=1
+                )
+            )
+        )
         self.model = model
+        self.usage = usage    
 
     def generate_json(
         self, prompt: str, schema: dict
     ) -> dict:
 
-        response = self.client.models.generate_content(
+        response = self._generate_content(
             model=self.model,
             contents=prompt,
             config={
@@ -45,7 +60,7 @@ class GeminiLLM:
             for tool in tools
         ]
 
-        response = self.client.models.generate_content(
+        response = self._generate_content(
             model=self.model,
             contents=prompt,
             config=types.GenerateContentConfig(
@@ -79,7 +94,7 @@ class GeminiLLM:
 
     def generate_text(self, prompt: str) -> str:
 
-        response = self.client.models.generate_content(
+        response = self._generate_content(
             model=self.model,
             contents=prompt
         )
@@ -88,3 +103,22 @@ class GeminiLLM:
             raise ValueError("Reponse Gemini vide")
 
         return response.text.strip()
+
+    def _generate_content(self, **kwargs):
+
+        def send():
+
+            if self.usage is not None:
+                self.usage.generation_calls += 1
+
+            return self.client.models.generate_content(**kwargs)
+
+        response = call_with_retry(
+            send,
+            usage=self.usage
+        )
+
+        if self.usage is not None:
+            self.usage.record_generation(response)
+
+        return response

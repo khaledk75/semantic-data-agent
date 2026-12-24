@@ -3,6 +3,9 @@ from typing import Protocol
 from google import genai
 from google.genai import types
 
+from src.agent.usage import UsageTracker
+from src.llm.retry import call_with_retry
+
 
 class Embedder(Protocol):
 
@@ -23,12 +26,22 @@ class GeminiEmbedder:
         self,
         api_key: str,
         model: str,
-        dimensions: int = 768
+        dimensions: int = 768,
+        usage: UsageTracker | None = None
     ):
 
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                retry_options=types.HttpRetryOptions(
+                    attempts=1
+                )
+            )
+        )
+
         self.model = model
         self.dimensions = dimensions
+        self.usage = usage
 
     def _embed(
         self,
@@ -39,14 +52,27 @@ class GeminiEmbedder:
         if not texts:
             return []
 
-        response = self.client.models.embed_content(
-            model=self.model,
-            contents=texts,
-            config=types.EmbedContentConfig(
-                task_type=task_type,
-                output_dimensionality=self.dimensions
+        def send():
+
+            if self.usage is not None:
+                self.usage.embedding_calls += 1
+
+            return self.client.models.embed_content(
+                model=self.model,
+                contents=texts,
+                config=types.EmbedContentConfig(
+                    task_type=task_type,
+                    output_dimensionality=self.dimensions
+                )
             )
+
+        response = call_with_retry(
+            send,
+            usage=self.usage
         )
+
+        if self.usage is not None:
+            self.usage.record_embedding(response)
 
         vectors = [
             list(embedding.values)
